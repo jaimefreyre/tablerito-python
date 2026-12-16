@@ -107,3 +107,18 @@ sh deploy.sh ghcr.io/usuario/repositorio@sha256:DIGEST
 El script descarga esa imagen, actualiza el servicio y espera que responda
 `/healthz`. Para volver a otra versión, usa su digest. El workflow entrega
 la imagen al registro y este comando controla cuándo actualizar el host.
+
+### Actualización automática en el PC con Windows
+
+En el PC configurado, la tarea `Tablerito GHCR Auto Deploy` del Programador de
+tareas consulta `main` cada dos minutos. GitHub Actions publica la etiqueta del
+commit después de las pruebas. Cuando la etiqueta está disponible, el
+actualizador descarga el digest, comprueba el commit de la imagen y actualiza
+el servicio con Compose. Mantén la sesión de Windows iniciada, Docker Desktop
+activo y las credenciales de Git y GHCR vigentes.
+
+El actualizador comprueba la salud y el tablero en el puerto 8080. Si la
+versión falla, restaura la anterior y espera otra imagen. El log está en
+`%LOCALAPPDATA%\TableritoDeploy\update.log`. Las actualizaciones conservan el
+volumen de adjuntos. Al recrear el contenedor se reinician las tarjetas y
+las referencias a sus adjuntos porque viven en memoria.

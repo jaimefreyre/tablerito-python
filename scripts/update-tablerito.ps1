@@ -27,7 +27,7 @@ function Write-DeployLog {
         Move-Item -LiteralPath $logPath -Destination "$logPath.1" -Force
     }
     $line = '{0:yyyy-MM-dd HH:mm:ss zzz} {1}' -f (Get-Date), $Message
-    Add-Content -LiteralPath $logPath -Value $line -Encoding UTF8
+    [IO.File]::AppendAllText($logPath, $line + [Environment]::NewLine, [Text.UTF8Encoding]::new($false))
     Write-Host $line
 }
 
@@ -40,7 +40,7 @@ function Invoke-CommandResult {
 }
 
 function Invoke-Docker {
-    param([Parameter(ValueFromRemainingArguments)][string[]]$DockerArguments)
+    param([string[]]$DockerArguments)
     Invoke-CommandResult $DockerExe (@('--context', 'desktop-linux') + $DockerArguments)
 }
 
@@ -56,7 +56,7 @@ function Start-TableritoImage {
     param([string]$Reference)
     $env:TABLERITO_IMAGE = $Reference
     $env:TABLERITO_PORT = '8080'
-    $run = Invoke-Docker compose up -d --no-deps --no-build --pull never --wait --wait-timeout 60 tablerito
+    $run = Invoke-Docker @('compose', 'up', '-d', '--no-deps', '--no-build', '--pull', 'never', '--wait', '--wait-timeout', '60', 'tablerito')
     if ($run.Code -ne 0) { throw "Compose no pudo arrancar $Reference. $($run.Text)" }
     $health = Invoke-RestMethod -Uri 'http://127.0.0.1:8080/healthz' -TimeoutSec 10
     $board = Invoke-WebRequest -Uri 'http://127.0.0.1:8080/' -UseBasicParsing -TimeoutSec 10
@@ -95,11 +95,11 @@ try {
     $configuredImage = $configMatch[0].Groups[1].Value
     $env:TABLERITO_IMAGE = $configuredImage
     $env:TABLERITO_PORT = '8080'
-    $container = Invoke-Docker compose ps -q tablerito
+    $container = Invoke-Docker @('compose', 'ps', '-q', 'tablerito')
     if ($container.Code -ne 0) { throw "Docker Desktop no está disponible. $($container.Text)" }
     $previousImage = $configuredImage
     if ($container.Text) {
-        $running = Invoke-Docker inspect --format '{{.Config.Image}}' $container.Text
+        $running = Invoke-Docker @('inspect', '--format', '{{.Config.Image}}', $container.Text)
         if ($running.Code -ne 0 -or $running.Text -notmatch $digestPattern) {
             throw 'El contenedor en ejecución no pertenece al paquete de GHCR esperado.'
         }
@@ -108,7 +108,7 @@ try {
 
     $commit = Get-MainCommit
     $commitTag = "${imageName}:sha-$commit"
-    $manifest = Invoke-Docker buildx imagetools inspect $commitTag --format '{{.Manifest.Digest}}'
+    $manifest = Invoke-Docker @('buildx', 'imagetools', 'inspect', $commitTag, '--format', '{{.Manifest.Digest}}')
     if ($manifest.Code -ne 0) {
         if ($manifest.Text -match '(?i)unauthorized|denied|forbidden') {
             throw 'GHCR rechazó la lectura. Revisa docker login ghcr.io y el permiso read:packages.'
@@ -121,9 +121,9 @@ try {
     if ($candidate -eq $configuredImage -and $candidate -eq $previousImage) { return }
     if ((Test-Path -LiteralPath $rejectedPath) -and ([IO.File]::ReadAllText($rejectedPath).Trim() -eq $candidate)) { return }
 
-    $download = Invoke-Docker image pull --platform linux/amd64 $candidate
+    $download = Invoke-Docker @('image', 'pull', '--platform', 'linux/amd64', $candidate)
     if ($download.Code -ne 0) { throw "Falló la descarga de $candidate. $($download.Text)" }
-    $inspection = Invoke-Docker image inspect $candidate --format '{{json .Config.Labels}}'
+    $inspection = Invoke-Docker @('image', 'inspect', $candidate, '--format', '{{json .Config.Labels}}')
     if ($inspection.Code -ne 0) { throw 'No se pudieron leer las etiquetas de la imagen.' }
     $labels = $inspection.Text | ConvertFrom-Json
     if ($labels.'org.opencontainers.image.source' -cne 'https://github.com/jaimefreyre/tablerito-python' -or

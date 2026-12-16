@@ -1,0 +1,10 @@
+**
+!pyproject.toml
+!uv.lock
+!README.md
+!tablerito/
+!tablerito/**
+!tests/
+!tests/**
+**/__pycache__/
+**/*.pyc

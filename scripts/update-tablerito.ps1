@@ -123,8 +123,11 @@ try {
 
     $download = Invoke-Docker image pull --platform linux/amd64 $candidate
     if ($download.Code -ne 0) { throw "Falló la descarga de $candidate. $($download.Text)" }
-    $source = Invoke-Docker image inspect $candidate --format '{{index .Config.Labels "org.opencontainers.image.source"}} {{index .Config.Labels "org.opencontainers.image.revision"}}'
-    if ($source.Code -ne 0 -or $source.Text -ne "https://github.com/jaimefreyre/tablerito-python $commit") {
+    $inspection = Invoke-Docker image inspect $candidate --format '{{json .Config.Labels}}'
+    if ($inspection.Code -ne 0) { throw 'No se pudieron leer las etiquetas de la imagen.' }
+    $labels = $inspection.Text | ConvertFrom-Json
+    if ($labels.'org.opencontainers.image.source' -cne 'https://github.com/jaimefreyre/tablerito-python' -or
+        $labels.'org.opencontainers.image.revision' -cne $commit) {
         throw 'La imagen no declara el repositorio y el commit esperados.'
     }
     if ((Get-MainCommit) -ne $commit) { return }

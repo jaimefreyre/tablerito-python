@@ -110,6 +110,9 @@ la imagen al registro y este comando controla cuándo actualizar el host.
 
 ### Actualización automática en el PC con Windows
 
+La [guía de CI/CD en Windows](docs/CI-CD-WINDOWS.md) explica el recorrido
+completo, la instalación en otro PC y las comprobaciones paso a paso.
+
 En el PC configurado, la tarea `Tablerito GHCR Auto Deploy` del Programador de
 tareas consulta `main` cada dos minutos. GitHub Actions publica la etiqueta del
 commit después de las pruebas. Cuando la etiqueta está disponible, el
